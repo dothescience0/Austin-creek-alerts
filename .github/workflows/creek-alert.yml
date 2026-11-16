@@ -1,0 +1,41 @@
+name: Austin Creek alerts
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: creek-alert
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check creek and send texts
+        env:
+          ALERT_PHONE: ${{ secrets.ALERT_PHONE }}
+          TEXTBELT_KEY: ${{ secrets.TEXTBELT_KEY }}
+          DAILY_HOUR: "7"
+        run: python creek_alert.py
+
+      - name: Save state
+        run: |
+          if [ -n "$(git status --porcelain state.json)" ]; then
+            git config user.name "creek-alert-bot"
+            git config user.email "creek-alert-bot@users.noreply.github.com"
+            git add state.json
+            git commit -m "Update alert state"
+            git push
+          fi
