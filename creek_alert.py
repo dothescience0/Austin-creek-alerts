@@ -6,8 +6,8 @@ Runs every ~15 minutes (via GitHub Actions). Each run:
   1. Pulls the latest observed stage from NOAA's National Water Prediction Service API.
   2. Sends ONE daily report text at/after DAILY_HOUR (Pacific), once per day.
   3. Sends a separate ALERT text whenever the creek rises into a higher flood
-     category (Action / Minor / Moderate / Major), and an all-clear text when
-     it falls back below Action stage.
+     category (10ft mark / Action / Minor / Moderate / Major), and an all-clear text
+     when it falls back below the 10ft mark.
 
 State (what was already sent) is kept in state.json so you never get duplicates.
 Texts are sent with Textbelt (https://textbelt.com).
@@ -30,6 +30,7 @@ DAILY_HOUR = int(os.environ.get("DAILY_HOUR", "7"))  # 7 = 7:00 AM Pacific
 
 # Flood categories from NOAA's chart (feet), lowest to highest.
 CATEGORIES = [
+    ("10ft mark", 10.0),
     ("Action", 18.5),
     ("Minor Flooding", 21.0),
     ("Moderate Flooding", 27.0),
@@ -73,7 +74,7 @@ def latest_points(series):
 
 
 def category_index(stage):
-    """-1 = below Action; 0..3 = index into CATEGORIES."""
+    """-1 = below the lowest threshold; otherwise index into CATEGORIES."""
     idx = -1
     for i, (_, ft) in enumerate(CATEGORIES):
         if stage >= ft:
@@ -82,7 +83,7 @@ def category_index(stage):
 
 
 def category_label(idx):
-    return "Normal (below Action)" if idx < 0 else CATEGORIES[idx][0]
+    return f"Normal (below {CATEGORIES[0][0]})" if idx < 0 else CATEGORIES[idx][0]
 
 
 def next_threshold(stage):
@@ -212,7 +213,7 @@ def main():
         if down_to < alerted:
             state["alert_level"] = down_to
             if down_to < 0:
-                send_text(f"✅ Austin Creek back below Action stage: {stage:.1f} ft at {fmt_time(t_obs)}"
+                send_text(f"✅ Austin Creek back below the {CATEGORIES[0][0]} ({CATEGORIES[0][1]:g} ft): {stage:.1f} ft at {fmt_time(t_obs)}"
                           + (f", {trend}" if trend else "") + ".")
 
     # ---- Daily report ----

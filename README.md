@@ -3,10 +3,11 @@
 Texts you the level of **Austin Creek near Cazadero** (NOAA gauge [AUSC1](https://water.noaa.gov/gauges/AUSC1)):
 
 - **Daily report** at about 7:00 AM Pacific, every day.
-- **A separate alert** when the creek rises into a higher flood category, plus an all-clear text when it drops back below Action stage.
+- **A separate alert** when the creek rises into a higher flood category, plus an all-clear text when it drops back below the 10ft mark.
 
 | Category | Stage |
 |---|---|
+| 10ft mark (custom) | 10 ft |
 | Action | 18.5 ft |
 | Minor Flooding | 21 ft |
 | Moderate Flooding | 27 ft |
