@@ -13,6 +13,15 @@ Texts you the level of **Austin Creek near Cazadero** (NOAA gauge [AUSC1](https:
 | Moderate Flooding | 27 ft |
 | Major Flooding | 32 ft |
 
+**Early warning from the river forecast.** Austin Creek has no NOAA forecast, but the Russian River at Guerneville ([GUEC1](https://water.noaa.gov/gauges/GUEC1)) does, and Austin Creek's storm peaks track it closely, usually about a day ahead of the river. You get a separate heads-up text when NOAA's forecast crest at Guerneville reaches:
+
+| Guerneville forecast crest | Text | What past storms (2009–2026) showed |
+|---|---|---|
+| 22 ft | Heads-up | About a 75% chance Austin Creek tops 10 ft |
+| 32 ft (Guerneville flood stage) | Strong warning | Austin Creek topped 12 ft every time, and 15 ft 9 times in 10 |
+
+Each of these goes out once per storm. They reset once the forecast and the river both drop below 20 ft. The daily report also shows the Guerneville forecast crest whenever it's 15 ft or higher. The river forecast can miss storms that mostly hit the coast, so the live Austin Creek alerts above still matter.
+
 It runs free on GitHub's servers every 15 minutes, so it works whether your computer is on or not. Texts go through Textbelt.
 
 ## Setup (about 10 minutes)
@@ -28,6 +37,7 @@ It runs free on GitHub's servers every 15 minutes, so it works whether your comp
 
 - **Report time:** change `DAILY_HOUR: "7"` in `.github/workflows/creek-alert.yml` (24-hour clock, Pacific).
 - **Thresholds:** edit `CATEGORIES` at the top of `creek_alert.py`.
+- **River-forecast triggers:** edit `GUERNEVILLE_TRIGGERS` at the top of `creek_alert.py` (for example, change 22 to 24 for fewer, more certain heads-ups).
 - **Add or remove people:** edit the `ALERT_PHONE` secret (Settings → Secrets and variables → Actions). Each text counts against your Textbelt credit once per number.
 - **Pause:** Actions tab → the workflow → "..." → Disable workflow.
 

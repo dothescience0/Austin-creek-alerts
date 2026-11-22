@@ -8,12 +8,16 @@ Runs every ~15 minutes (via GitHub Actions). Each run:
   3. Sends a separate ALERT text whenever the creek rises into a higher flood
      category (10ft mark / Action / Minor / Moderate / Major), and an all-clear text
      when it falls back below the 10ft mark.
+  4. Checks NOAA's forecast for the Russian River at Guerneville (GUEC1). Austin Creek
+     has no forecast of its own, but its peaks track Guerneville's closely (2008-2026
+     storm history), so a big forecast crest there is an early heads-up for the creek.
 
 State (what was already sent) is kept in state.json so you never get duplicates.
 Texts are sent with Textbelt (https://textbelt.com).
 """
 
 import json
+import math
 import os
 import sys
 import urllib.parse
@@ -40,6 +44,21 @@ CATEGORIES = [
 # so a creek hovering right at a line doesn't trigger a flurry of texts.
 HYSTERESIS_FT = 0.3
 STALE_HOURS = 3  # mention it if NOAA hasn't reported in this long
+
+# ---- Russian River at Guerneville forecast heads-up ----
+# Forecast crest levels (ft at GUEC1) that trigger a heads-up text, lowest to highest.
+#   22 ft: about a 75% chance Austin Creek tops 10 ft.
+#   32 ft (Guerneville flood stage): Austin Creek topped 12 ft every time, 15 ft 9 times in 10.
+GUERNEVILLE_ID = "GUEC1"
+GUERNEVILLE_URL = "https://water.noaa.gov/gauges/GUEC1"
+GUERNEVILLE_TRIGGERS = [
+    ("Heads-up", 22.0),
+    ("Strong warning", 32.0),
+]
+# The heads-up resets (so the next storm can trigger it again) once both the forecast
+# crest and the current Guerneville level are below this.
+GUERNEVILLE_RESET_FT = 20.0
+GUERNEVILLE_API = f"https://api.water.noaa.gov/nwps/v1/gauges/{GUERNEVILLE_ID}/stageflow"
 
 STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.json")
 API = f"https://api.water.noaa.gov/nwps/v1/gauges/{GAUGE_ID}/stageflow"
@@ -159,12 +178,78 @@ def send_text(msg):
     return any_ok
 
 
+# ---------------- Guerneville forecast ----------------
+def austin_odds_10ft(crest):
+    """Chance Austin Creek reaches 10 ft, given a Guerneville crest (fit to 85 crests, 2009-2026)."""
+    return 1 / (1 + math.exp(-(-6.533 + 0.3423 * crest)))
+
+
+def austin_peak_estimate(crest):
+    """Typical Austin Creek peak for a Guerneville crest (usually within about ±2 ft)."""
+    return 0.32 * crest + 5.3
+
+
+def guerneville_forecast(now):
+    """Return (crest_time, crest_ft, current_ft) or None if NOAA has no usable forecast."""
+    data = fetch_json(GUERNEVILLE_API)
+    obs = latest_points(data.get("observed"))
+    fc = [p for p in latest_points(data.get("forecast")) if p[0] >= now]
+    if not fc:
+        return None
+    crest = max(fc, key=lambda p: p[1])
+    return crest[0], crest[1], (obs[-1][1] if obs else None)
+
+
+def guerneville_level(crest_ft):
+    idx = -1
+    for i, (_, ft) in enumerate(GUERNEVILLE_TRIGGERS):
+        if crest_ft >= ft:
+            idx = i
+    return idx
+
+
+def check_guerneville(state, now):
+    """Send a heads-up text when the Guerneville forecast crest reaches a trigger level.
+    Returns the forecast (for the daily report) or None. Never stops the Austin Creek checks."""
+    try:
+        gf = guerneville_forecast(now)
+    except Exception as e:
+        print("Could not get Guerneville forecast:", e, file=sys.stderr)
+        return None
+    if not gf:
+        print("No current Guerneville forecast.")
+        return None
+    t_crest, crest, current = gf
+    print(f"Guerneville forecast crest {crest:.1f} ft ~{fmt_time(t_crest)} (now {current} ft)")
+
+    level = guerneville_level(crest)
+    sent = state.get("guerneville_level", -1)
+    if level > sent:
+        name = GUERNEVILLE_TRIGGERS[level][0]
+        odds = round(austin_odds_10ft(crest) * 100)
+        est = austin_peak_estimate(crest)
+        msg = (f"🌧️ AUSTIN CREEK {name.upper()} (from river forecast)\n"
+               f"NOAA forecasts the Russian River at Guerneville to crest {crest:.1f} ft ~{fmt_time(t_crest)}.\n"
+               f"Past storms like this: about {min(odds, 99)}% chance Austin Creek tops 10 ft, "
+               f"typical peak around {est - 2:.0f}-{est + 2:.0f} ft. "
+               f"Austin Creek usually peaks about a day before Guerneville crests.\n"
+               f"{GUERNEVILLE_URL}")
+        if send_text(msg):
+            state["guerneville_level"] = level
+    elif sent >= 0 and crest < GUERNEVILLE_RESET_FT and (current is None or current < GUERNEVILLE_RESET_FT):
+        state["guerneville_level"] = -1  # storm has passed; the next one can trigger again
+    return gf
+
+
 # ---------------- Main ----------------
 def main():
     state = load_state()
     now = datetime.now(timezone.utc)
     local_now = now.astimezone(TIMEZONE)
     today = local_now.date().isoformat()
+
+    # ---- Guerneville forecast heads-up (runs even if the Austin Creek gauge is down) ----
+    gf = check_guerneville(state, now)
 
     try:
         data = fetch_json(API)
@@ -175,7 +260,7 @@ def main():
             if send_text(f"{GAUGE_NAME} daily report: NOAA data unavailable this morning ({e.__class__.__name__}). "
                          f"Check {GAUGE_URL}"):
                 state["last_daily"] = today
-                save_state(state)
+        save_state(state)
         return
 
     obs = latest_points(data.get("observed"))
@@ -227,6 +312,9 @@ def main():
             msg += f"\n{nxt[1] - stage:.1f} ft below {nxt[0]} ({nxt[1]:g} ft)"
         if fc_peak:
             msg += f"\nForecast peak: {fc_peak[1]:.1f} ft ~{fmt_time(fc_peak[0])}"
+        if gf and gf[1] >= 15:
+            msg += (f"\nGuerneville forecast crest: {gf[1]:.1f} ft ~{fmt_time(gf[0])} "
+                    f"(~{min(round(austin_odds_10ft(gf[1]) * 100), 99)}% chance Austin Creek tops 10 ft)")
         if stale:
             msg += f"\n(Note: NOAA's last reading is over {STALE_HOURS} hrs old.)"
         if send_text(msg):
