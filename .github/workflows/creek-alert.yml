@@ -1,8 +1,7 @@
 name: Austin Creek alerts
 
 on:
-  schedule:
-    - cron: "*/15 * * * *"
+  # Started every 15 minutes by a cron-job.org job (GitHub's own schedule skips runs).
   workflow_dispatch:
 
 permissions:
