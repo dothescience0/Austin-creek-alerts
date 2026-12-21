@@ -41,6 +41,10 @@ It runs free on GitHub's servers every 15 minutes, so it works whether your comp
 - **Add or remove people:** edit the `ALERT_PHONE` secret (Settings → Secrets and variables → Actions). Each text counts against your Textbelt credit once per number.
 - **Pause:** Actions tab → the workflow → "..." → Disable workflow.
 
+## Why the repo is public
+
+Private repos get 2,000 free Actions minutes a month, and every run is billed as at least 1 minute, so checks every 15 minutes (~3,000 runs/month) ran out and GitHub blocked all runs (Dec 2026). Public repos have unlimited free minutes. Phone numbers and the Textbelt key are repository secrets and are never shown publicly. Author emails in the history were switched to GitHub's noreply address before it went public.
+
 ## Notes
 
 - GitHub's 15-minute schedule can run 5–15 minutes late when their servers are busy, so the morning text usually lands between 7:00 and 7:20.
