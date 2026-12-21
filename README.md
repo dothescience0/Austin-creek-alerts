@@ -27,7 +27,7 @@ It runs free on GitHub's servers every 15 minutes, so it works whether your comp
 ## Setup (about 10 minutes)
 
 1. **Get a Textbelt key.** Buy credit at https://textbelt.com (about 30 texts a month for the daily reports, plus any alerts). Copy the key.
-2. **Create a GitHub repo.** At https://github.com/new, make a **private** repo (e.g. `austin-creek-alerts`). Upload every file in this folder, including the hidden `.github/workflows/creek-alert.yml` (or drag the whole folder into "uploading an existing file").
+2. **Create a GitHub repo.** At https://github.com/new, make a **public** repo (private repos run out of free minutes) (e.g. `austin-creek-alerts`). Upload every file in this folder, including the hidden `.github/workflows/creek-alert.yml` (or drag the whole folder into "uploading an existing file").
 3. **Add your secrets.** In the repo go to **Settings → Secrets and variables → Actions → New repository secret** and add:
    - `ALERT_PHONE`: your cell number, e.g. `4155551234`. For several people, separate the numbers with commas: `4155551234, 7075559876`
    - `TEXTBELT_KEY`: the key from step 1
@@ -45,8 +45,12 @@ It runs free on GitHub's servers every 15 minutes, so it works whether your comp
 
 Private repos get 2,000 free Actions minutes a month, and every run is billed as at least 1 minute, so checks every 15 minutes (~3,000 runs/month) ran out and GitHub blocked all runs (Dec 2026). Public repos have unlimited free minutes. Phone numbers and the Textbelt key are repository secrets and are never shown publicly. Author emails in the history were switched to GitHub's noreply address before it went public.
 
+## Timing (cron-job.org)
+
+GitHub's own schedule skipped runs, so it's turned off. A cron-job.org job ("Austin Creek alerts", every 15 min) starts each run instead: POST to `https://api.github.com/repos/dothescience0/Austin-creek-alerts/actions/workflows/creek-alert.yml/dispatches` with body `{"ref":"main"}` and headers `Authorization: Bearer <fine-grained token, Actions read/write on this repo>` and `Accept: application/vnd.github+json`. If runs stop, check whether that token has expired.
+
 ## Notes
 
-- GitHub's 15-minute schedule can run 5–15 minutes late when their servers are busy, so the morning text usually lands between 7:00 and 7:20.
+- The morning text usually lands between 7:00 and 7:15.
 - If NOAA is down at report time, you still get a text saying the data was unavailable. You won't just get silence.
 - You'll get a heads-up text when your Textbelt credit drops to 20, 10, and 5 texts.
