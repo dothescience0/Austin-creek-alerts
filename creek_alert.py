@@ -17,6 +17,7 @@ Texts are sent with Textbelt (https://textbelt.com).
 """
 
 import json
+import re
 import math
 import os
 import sys
@@ -156,6 +157,8 @@ def _textbelt(phone, msg):
 
 
 def send_text(msg):
+    # Textbelt refuses any text containing a link unless the key is verified.
+    msg = re.sub(r"https?://\S+", "", msg).strip()
     """Send msg to every number. Returns True if at least one text went through."""
     if DRY_RUN or not (PHONES and TEXTBELT_KEY):
         print(f"---- TEXT to {len(PHONES)} number(s) (not sent: DRY_RUN or missing secrets) ----\n"
@@ -174,7 +177,7 @@ def send_text(msg):
             print(f"ERROR sending to ...{phone[-4:]}:", resp.get("error"), file=sys.stderr)
     # Heads-up when Textbelt credit runs low (to the first number only).
     if low is not None and any(low <= t < low + len(PHONES) for t in (20, 10, 5)):
-        _textbelt(PHONES[0], f"Austin Creek alerts: only {low} Textbelt texts left. Top up at textbelt.com.")
+        _textbelt(PHONES[0], f"Austin Creek alerts: only {low} Textbelt texts left. Top up on the Textbelt website.")
     return any_ok
 
 
@@ -232,8 +235,7 @@ def check_guerneville(state, now):
                f"NOAA forecasts the Russian River at Guerneville to crest {crest:.1f} ft ~{fmt_time(t_crest)}.\n"
                f"Past storms like this: about {min(odds, 99)}% chance Austin Creek tops 10 ft, "
                f"typical peak around {est - 2:.0f}-{est + 2:.0f} ft. "
-               f"Austin Creek usually peaks about a day before Guerneville crests.\n"
-               f"{GUERNEVILLE_URL}")
+               f"Austin Creek usually peaks about a day before Guerneville crests.")
         if send_text(msg):
             state["guerneville_level"] = level
     elif sent >= 0 and crest < GUERNEVILLE_RESET_FT and (current is None or current < GUERNEVILLE_RESET_FT):
@@ -258,7 +260,7 @@ def main():
         # Still send the daily report so silence never means "fine".
         if local_now.hour >= DAILY_HOUR and state.get("last_daily") != today:
             if send_text(f"{GAUGE_NAME} daily report: NOAA data unavailable this morning ({e.__class__.__name__}). "
-                         f"Check {GAUGE_URL}"):
+                         f"Check NOAA gauge {GAUGE_ID} online."):
                 state["last_daily"] = today
         save_state(state)
         return
@@ -289,7 +291,6 @@ def main():
             msg += f"\nNext: {nxt[0]} at {nxt[1]:g} ft."
         if fc_peak and fc_peak[1] > stage:
             msg += f"\nNOAA forecast peak {fc_peak[1]:.1f} ft ~{fmt_time(fc_peak[0])}."
-        msg += f"\n{GAUGE_URL}"
         if send_text(msg):
             state["alert_level"] = cat
     elif cat < alerted:
