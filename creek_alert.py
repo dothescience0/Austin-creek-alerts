@@ -284,13 +284,13 @@ def main():
     if cat > alerted:
         name, ft = CATEGORIES[cat]
         msg = (f"⚠️ AUSTIN CREEK ALERT: {name.upper()}\n"
-               f"Level {stage:.1f} ft (≥ {ft:g} ft) at {fmt_time(t_obs)}"
-               + (f", {trend}" if trend else "") + ".")
+               f"Level {stage:.1f} ft (threshold {ft:g} ft) at {fmt_time(t_obs)}"
+               + (f", {trend}" if trend else ""))
         nxt = next_threshold(stage)
         if nxt:
-            msg += f"\nNext: {nxt[0]} at {nxt[1]:g} ft."
+            msg += f"\nNext level up: {nxt[0]} at {nxt[1]:g} ft"
         if fc_peak and fc_peak[1] > stage:
-            msg += f"\nNOAA forecast peak {fc_peak[1]:.1f} ft ~{fmt_time(fc_peak[0])}."
+            msg += f"\nNOAA forecast peak {fc_peak[1]:.1f} ft around {fmt_time(fc_peak[0])}"
         if send_text(msg):
             state["alert_level"] = cat
     elif cat < alerted:
